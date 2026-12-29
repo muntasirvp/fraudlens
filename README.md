@@ -51,10 +51,10 @@ uvicorn fraudlens.api:app
 
 Open http://localhost:8000 for the analyst page, or http://localhost:8000/docs for the API.
 
-To turn on LLM notes, sign in or set a key, and choose a [Claude model](https://platform.claude.com/docs/en/about-claude/models/overview) that supports structured outputs:
+To turn on LLM notes, set an Anthropic API key and the ID of a model that supports structured outputs:
 
 ```bash
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+export ANTHROPIC_API_KEY=<your key>
 export FRAUDLENS_LLM_MODEL=<model id>
 ```
 
