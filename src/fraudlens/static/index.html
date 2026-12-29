@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FraudLens</title>
+<style>
+:root{color-scheme:light dark;--line:light-dark(#d9dde3,#343a43);--soft:light-dark(#f4f6f8,#1d2127);--muted:light-dark(#59636f,#9aa5b1);--up:light-dark(#a8321f,#ff9a86);--down:light-dark(#1c6b46,#7fd3a8);--accent:light-dark(#1f4fbf,#8fb1ff)}
+body{font:15px/1.5 system-ui,sans-serif;margin:0;background:light-dark(#fff,#15181c)}
+header{padding:16px 24px;border-bottom:1px solid var(--line)}h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 8px}
+p{margin:4px 0}.muted{color:var(--muted)}
+main{display:grid;grid-template-columns:minmax(300px,2fr) 3fr;gap:24px;padding:24px}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+.list{max-height:75vh;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.list button{display:grid;grid-template-columns:1fr auto auto;gap:16px;width:100%;font:inherit;color:inherit;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 12px;cursor:pointer}
+.list button:hover,.list button[aria-current=true]{background:var(--soft)}
+table{border-collapse:collapse;width:100%;margin:8px 0 20px}td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+td:last-child,th:last-child,.num{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}.up{color:var(--up)}.down{color:var(--down)}
+#write{font:inherit;padding:8px 14px;border:0;border-radius:6px;background:var(--accent);color:light-dark(#fff,#10141b);cursor:pointer}
+#note{margin-top:16px}#note:not(:empty){background:var(--soft);padding:16px;border-radius:6px}
+</style>
+</head>
+<body>
+<header><h1>FraudLens</h1><p class="muted" id="stats">Loading</p></header>
+<main><section><h2>Alerts</h2><div class="list" id="list"></div></section>
+<section id="detail"><p class="muted">Select an alert to see why it was flagged.</p></section></main>
+<script>
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const get=async(url,opt)=>{const r=await fetch(url,opt);if(!r.ok)throw Error(`Request failed (${r.status})`);return r.json()};
+const ACTIONS={HOLD_PAYMENT:'Hold the payment',STEP_UP_AUTH:'Ask for step-up authentication',ESCALATE_TERMINAL:'Escalate the terminal',APPROVE_AND_MONITOR:'Approve and monitor'};
+let selected;
+async function open(a,button){
+  selected=a.tx_id;
+  document.querySelectorAll('.list button').forEach(b=>b.setAttribute('aria-current',b===button));
+  const d=await get(`/api/alerts/${a.tx_id}`);if(selected!==a.tx_id)return;
+  const box=$('detail');box.replaceChildren(el('h2',`Payment ${a.tx_id}`),
+    el('p',`Customer ${a.customer_id}, terminal ${a.terminal_id}, ${a.timestamp.slice(0,16).replace('T',' ')}. Score ${d.score.toFixed(3)}.`,'muted'));
+  const t=el('table'),h=el('tr');h.append(el('th','Id'),el('th','Evidence'),el('th','Effect on score'));t.append(h);
+  for(const f of d.facts){const r=el('tr');r.append(el('td',f.id),el('td',f.text),el('td',(f.contribution>0?'+':'')+f.contribution.toFixed(2),f.contribution>0?'up':'down'));t.append(r)}
+  const b=el('button','Write case note');b.id='write';const n=el('div');n.id='note';box.append(t,b,n);
+  b.onclick=async()=>{b.disabled=true;b.textContent='Writing';
+    try{const r=await get(`/api/alerts/${a.tx_id}/note`,{method:'POST'});n.replaceChildren(el('h2',ACTIONS[r.note.recommended_action]),el('p',r.note.summary));
+      const u=el('ul');r.note.reasons.forEach(x=>u.append(el('li',`${x.text} [${x.fact_ids.join(', ')}]`)));
+      n.append(u,el('p',`Policy ${r.note.policy_ids.join(', ')}. ${r.source==='llm'?'Drafted by the language model and verified against the evidence.':'Written from the built-in template.'}`,'muted'));
+      r.problems.forEach(x=>n.append(el('p',`Draft rejected: ${x}`,'muted')))}
+    catch(e){n.replaceChildren(el('p',e.message))}
+    b.disabled=false;b.textContent='Write case note'}}
+(async()=>{try{const m=await get('/api/metrics'),x=m.test.xgboost;
+  $('stats').textContent=`Simulated payments. Held-out test: average precision ${x.average_precision.toFixed(2)}, precision ${(100*x.precision).toFixed(1)}%, recall ${(100*x.recall).toFixed(1)}% when reviewing ${(100*x.share_flagged).toFixed(1)}% of payments.`;
+  for(const a of await get('/api/alerts?limit=100')){const b=el('button');b.append(el('span',`Payment ${a.tx_id}`),el('span',a.amount.toFixed(2),'num'),el('span',a.score.toFixed(3),'num'));b.onclick=()=>open(a,b).catch(e=>$('detail').replaceChildren(el('p',e.message)));$('list').append(b)}
+}catch(e){$('stats').textContent=e.message}})();
+</script>
+</body></html>

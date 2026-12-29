@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fraudlens"
+version = "0.1.0"
+description = "Explainable payment-fraud detection with grounded GenAI case notes"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+    "anthropic>=2.25,<3",
+    "fastapi>=0.115",
+    "numpy>=2",
+    "pandas>=2.2",
+    "scikit-learn>=1.5",
+    "uvicorn>=0.30",
+    "xgboost>=3",
+]
+
+[project.optional-dependencies]
+dev = ["httpx2", "pytest>=8", "ruff>=0.6"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+fraudlens = ["playbook.md", "static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
